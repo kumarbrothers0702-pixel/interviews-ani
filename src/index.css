@@ -1,0 +1,130 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    background-color: #0b111b;
+    color: #eef3f9;
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  button:focus-visible,
+  input:focus-visible,
+  textarea:focus-visible {
+    outline: 2px solid #38bdf8;
+    outline-offset: 2px;
+  }
+}
+
+/* Dark beveled glass studio panels matching the dark walnut & cyan lab (no backdrop-filter over WebGL) */
+.hud-panel {
+  background: linear-gradient(165deg, rgba(16, 26, 40, 0.90) 0%, rgba(10, 17, 27, 0.92) 100%);
+  border: 1px solid rgba(110, 176, 224, 0.34);
+  box-shadow:
+    inset 0 1px 0 rgba(210, 236, 255, 0.14),
+    0 12px 32px rgba(0, 0, 0, 0.48),
+    0 0 18px rgba(34, 150, 224, 0.08);
+}
+
+.hud-panel-cyan {
+  background: linear-gradient(180deg, rgba(14, 34, 54, 0.93) 0%, rgba(9, 22, 36, 0.95) 100%);
+  border: 1px solid rgba(56, 189, 248, 0.72);
+  box-shadow:
+    inset 0 1px 0 rgba(186, 230, 253, 0.3),
+    0 0 18px rgba(56, 189, 248, 0.28),
+    0 8px 24px rgba(0, 0, 0, 0.45);
+}
+
+.hud-panel-timer {
+  background: linear-gradient(180deg, rgba(46, 14, 18, 0.92) 0%, rgba(28, 9, 12, 0.94) 100%);
+  border: 1px solid rgba(239, 68, 68, 0.72);
+  box-shadow:
+    inset 0 1px 0 rgba(254, 202, 202, 0.18),
+    0 0 16px rgba(239, 68, 68, 0.22),
+    0 6px 20px rgba(0, 0, 0, 0.4);
+}
+
+.hud-btn-icon {
+  background: linear-gradient(180deg, rgba(20, 30, 44, 0.9) 0%, rgba(12, 18, 28, 0.94) 100%);
+  border: 1px solid rgba(148, 184, 214, 0.38);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1), 0 4px 14px rgba(0, 0, 0, 0.35);
+}
+
+.hud-btn-icon:hover {
+  border-color: rgba(56, 189, 248, 0.75);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 0 12px rgba(56, 189, 248, 0.25);
+}
+
+.hud-speech-tail::before {
+  content: "";
+  position: absolute;
+  left: -10px;
+  bottom: 24px;
+  width: 0;
+  height: 0;
+  border-top: 9px solid transparent;
+  border-bottom: 9px solid transparent;
+  border-right: 11px solid rgba(110, 176, 224, 0.45);
+}
+
+.hud-speech-tail::after {
+  content: "";
+  position: absolute;
+  left: -8px;
+  bottom: 25px;
+  width: 0;
+  height: 0;
+  border-top: 8px solid transparent;
+  border-bottom: 8px solid transparent;
+  border-right: 10px solid rgba(12, 20, 32, 0.95);
+}
+
+.hud-weigh-btn {
+  background: linear-gradient(180deg, rgba(22, 58, 92, 0.94) 0%, rgba(12, 34, 58, 0.96) 100%);
+  border: 1.5px solid rgba(56, 189, 248, 0.88);
+  box-shadow:
+    inset 0 1px 0 rgba(186, 230, 253, 0.36),
+    0 0 22px rgba(56, 189, 248, 0.35),
+    0 6px 20px rgba(0, 0, 0, 0.45);
+}
+
+.hud-weigh-btn:hover:not(:disabled) {
+  background: linear-gradient(180deg, rgba(28, 74, 118, 0.96) 0%, rgba(15, 44, 74, 0.98) 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(224, 242, 254, 0.5),
+    0 0 28px rgba(56, 189, 248, 0.5),
+    0 6px 22px rgba(0, 0, 0, 0.5);
+}
+
+.hud-scroll::-webkit-scrollbar {
+  width: 5px;
+}
+.hud-scroll::-webkit-scrollbar-track {
+  background: rgba(255, 255, 255, 0.04);
+}
+.hud-scroll::-webkit-scrollbar-thumb {
+  background: rgba(110, 176, 224, 0.35);
+  border-radius: 3px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}
