@@ -1,5 +1,14 @@
 import * as THREE from 'three';
-import { createDioramaBase, createLabelSprite, createMiniCharacter } from '../labels';
+import {
+  createBrickPalletProp,
+  createBucketAndConeProp,
+  createModularCharacter,
+  createScaffoldingProp,
+  createWheelbarrowProp,
+  dampCharacterYaw,
+  updateCharacterRig,
+} from '../../characters';
+import { createDioramaBase, createLabelSprite } from '../labels';
 import { AptitudeQuestion, SolvedQuestionData } from '../types';
 import { SimulationEngineInstance } from './types';
 
@@ -11,47 +20,52 @@ export function createWorkConstructionEngine(
   const disposables: Array<{ dispose: () => void }> = [];
   const isLeaves = question.sceneVariant === 'leaves';
 
-  // Concrete & sand construction pad diorama
-  group.add(createDioramaBase(6.2, 4.0, '#D7CDB8', '#4A4E57', disposables));
+  // Richer dark-contrast construction pad diorama
+  group.add(createDioramaBase(7.2, 4.4, '#2A3342', '#141B26', disposables));
 
   const slabGeo = new THREE.BoxGeometry(3.8, 0.08, 0.56);
-  const slabMat = new THREE.MeshStandardMaterial({ color: '#949BA4', roughness: 0.88 });
+  const slabMat = new THREE.MeshStandardMaterial({ color: '#475569', roughness: 0.86 });
   const slab = new THREE.Mesh(slabGeo, slabMat);
   slab.position.set(0, 0.04, -0.35);
   slab.receiveShadow = true;
   group.add(slab);
   disposables.push(slabGeo, slabMat);
 
-  // Subtle steel scaffolding poles framing the wall
-  const poleGeo = new THREE.CylinderGeometry(0.032, 0.032, 2.35, 10);
-  const poleMat = new THREE.MeshStandardMaterial({ color: '#64748B', metalness: 0.72, roughness: 0.35 });
-  [-2.05, 2.05].forEach((px) => {
-    const p = new THREE.Mesh(poleGeo, poleMat);
-    p.position.set(px, 1.18, -0.55);
-    p.castShadow = true;
-    group.add(p);
-  });
-  const barGeo = new THREE.CylinderGeometry(0.024, 0.024, 4.2, 10);
-  barGeo.rotateZ(Math.PI / 2);
-  const bar = new THREE.Mesh(barGeo, poleMat);
-  bar.position.set(0, 2.32, -0.55);
-  group.add(bar);
-  disposables.push(poleGeo, poleMat, barGeo);
+  // Modular construction props from the asset library
+  const scaffold = createScaffoldingProp(disposables);
+  scaffold.position.set(-2.55, 0, -1.25);
+  scaffold.scale.setScalar(0.82);
+  group.add(scaffold);
 
-  // Two miniature construction workers with distinct brick colors
-  const workerA = createMiniCharacter('#D97706', '#F4D1AE', disposables, { hatHex: '#F59E0B', scale: 1.08 });
-  workerA.position.set(-2.32, 0, 0.38);
-  workerA.rotation.y = 0.65;
-  group.add(workerA);
+  const pallet = createBrickPalletProp(disposables);
+  pallet.position.set(2.55, 0, -1.25);
+  pallet.scale.setScalar(0.85);
+  group.add(pallet);
 
-  const workerB = createMiniCharacter('#2563EB', '#EAB996', disposables, { hatHex: '#3B82F6', scale: 1.08 });
-  workerB.position.set(2.32, 0, 0.38);
-  workerB.rotation.y = -0.65;
-  group.add(workerB);
+  const bucketCone = createBucketAndConeProp(disposables);
+  bucketCone.position.set(0, 0, 1.35);
+  group.add(bucketCone);
 
-  // Brick palette (amber for A, cobalt for B)
-  const matA = new THREE.MeshStandardMaterial({ color: '#D97706', roughness: 0.62 });
-  const matB = new THREE.MeshStandardMaterial({ color: '#2563EB', roughness: 0.62 });
+  const barrow = createWheelbarrowProp(disposables);
+  barrow.group.position.set(-1.35, 0, 1.25);
+  barrow.group.rotation.y = 0.65;
+  barrow.group.scale.setScalar(0.82);
+  group.add(barrow.group);
+
+  // Articulated pure-code 3D construction workers (oriented cleanly toward wall)
+  const workerA = createModularCharacter('worker-orange', { scale: 1.02 });
+  workerA.root.position.set(-2.15, 0, 0.35);
+  workerA.root.rotation.y = Math.atan2(1.0, -0.7);
+  group.add(workerA.root);
+
+  const workerB = createModularCharacter('worker-blue', { scale: 1.02 });
+  workerB.root.position.set(2.15, 0, 0.35);
+  workerB.root.rotation.y = Math.atan2(-1.0, -0.7);
+  group.add(workerB.root);
+
+  // Deep vibrant brick palette (amber-orange for A, cobalt-blue for B)
+  const matA = new THREE.MeshStandardMaterial({ color: '#E8630A', roughness: 0.56 });
+  const matB = new THREE.MeshStandardMaterial({ color: '#1D4ED8', roughness: 0.56 });
   const brickGeo = new THREE.BoxGeometry(0.42, 0.24, 0.38);
   disposables.push(matA, matB, brickGeo);
 
@@ -61,19 +75,19 @@ export function createWorkConstructionEngine(
   const brickMeshes: Array<{ mesh: THREE.Mesh; owner: 'A' | 'B'; targetY: number; appearAt: number }> = [];
 
   const labelDay = createLabelSprite('Day 0', { subtext: 'ELAPSED', accentHex: '#F59E0B', scaleX: 1.45, scaleY: 0.44 });
-  labelDay.sprite.position.set(0, 2.78, -0.3);
+  labelDay.sprite.position.set(0, 2.72, -0.3);
   group.add(labelDay.sprite);
 
   const labelA = createLabelSprite('A', { subtext: 'RATE', accentHex: '#F59E0B', scaleX: 1.25, scaleY: 0.40 });
-  labelA.sprite.position.set(-2.32, 1.42, 0.38);
+  labelA.sprite.position.set(-2.15, 1.68, 0.35);
   group.add(labelA.sprite);
 
   const labelB = createLabelSprite('B', { subtext: 'RATE', accentHex: '#3B82F6', scaleX: 1.25, scaleY: 0.40 });
-  labelB.sprite.position.set(2.32, 1.42, 0.38);
+  labelB.sprite.position.set(2.15, 1.68, 0.35);
   group.add(labelB.sprite);
 
   const labelProgress = createLabelSprite('0 / 0', { subtext: 'UNITS BUILT', accentHex: '#10B981', scaleX: 1.55, scaleY: 0.44 });
-  labelProgress.sprite.position.set(0, 0.42, 1.32);
+  labelProgress.sprite.position.set(0, 0.48, 1.85);
   group.add(labelProgress.sprite);
 
   let builtKey = '';
@@ -93,7 +107,6 @@ export function createWorkConstructionEngine(
     }
     brickMeshes.length = 0;
 
-    // Schedule deterministic brick placement order from math rates
     const order: Array<{ owner: 'A' | 'B'; day: number }> = [];
     const maxSteps = total;
     let unitsA = 0;
@@ -141,10 +154,22 @@ export function createWorkConstructionEngine(
   };
 
   rebuildBricks(initialSolved);
+  let lastTimeSec = 0;
+  let lastProgress = -1;
+  let movingHold = 0;
 
   return {
     group,
     update(progress, timeSec, solved) {
+      const dt = Math.min(0.05, Math.max(0.008, timeSec - lastTimeSec));
+      lastTimeSec = timeSec;
+
+      const deltaP = lastProgress < 0 ? 0 : progress - lastProgress;
+      if (Math.abs(deltaP) > 1e-5) movingHold = 0.2;
+      else movingHold = Math.max(0, movingHold - dt);
+      const isPlaying = movingHold > 0;
+      lastProgress = progress;
+
       rebuildBricks(solved);
       const m = solved.metrics;
       const total = Math.round(m.totalWork ?? 36);
@@ -169,11 +194,57 @@ export function createWorkConstructionEngine(
         }
       }
 
-      // Worker subtle animation + A leaves scene in Q2
-      workerA.position.x = THREE.MathUtils.lerp(-2.32, -3.55, aLeft ? THREE.MathUtils.clamp((curDay - togDays) / 1.2, 0, 1) : 0);
-      workerA.visible = !(isLeaves && curDay > togDays + 1.15);
-      workerA.position.y = !aLeft && progress > 0 && progress < 1 ? Math.abs(Math.sin(timeSec * 6)) * 0.04 : 0;
-      workerB.position.y = progress > 0 && progress < 1 ? Math.abs(Math.cos(timeSec * 5.2)) * 0.04 : 0;
+      // Compute exact positions & true facing directions
+      if (!isPlaying || progress <= 0.001 || progress >= 0.999) {
+        // Paused / start / end: grounded calm stance facing the brick wall — never walking in place!
+        if (aLeft) {
+          const leaveT = THREE.MathUtils.clamp((curDay - togDays) / 1.25, 0, 1);
+          workerA.root.position.set(THREE.MathUtils.lerp(-2.15, -3.55, leaveT), 0, 0.35);
+          workerA.root.visible = leaveT < 0.96;
+          dampCharacterYaw(workerA, -Math.PI / 2, dt, 10);
+          updateCharacterRig(workerA, 'idle', timeSec, dt, { staticPose: true });
+        } else {
+          workerA.root.visible = true;
+          dampCharacterYaw(workerA, Math.atan2(-0.8 - workerA.root.position.x, -0.35 - workerA.root.position.z), dt, 10);
+          updateCharacterRig(workerA, progress >= 0.999 ? 'wave' : 'carry_brick', timeSec, dt, { staticPose: true });
+        }
+        dampCharacterYaw(workerB, Math.atan2(0.8 - workerB.root.position.x, -0.35 - workerB.root.position.z), dt, 10);
+        updateCharacterRig(workerB, progress >= 0.999 ? 'wave' : 'idle', timeSec, dt, { staticPose: true });
+      } else {
+        // Active playback: face true travel direction while walking, face wall when laying!
+        if (aLeft) {
+          const leaveT = THREE.MathUtils.clamp((curDay - togDays) / 1.25, 0, 1);
+          workerA.root.position.set(THREE.MathUtils.lerp(-2.15, -3.7, leaveT), 0, 0.35);
+          workerA.root.visible = leaveT < 0.96;
+          dampCharacterYaw(workerA, -Math.PI / 2, dt, 12);
+          updateCharacterRig(workerA, 'walk', timeSec, dt);
+        } else {
+          workerA.root.visible = true;
+          const cycA = (progress * 5.0) % 1;
+          if (cycA < 0.45) {
+            const targetX = THREE.MathUtils.lerp(-2.35, -1.25, cycA / 0.45);
+            const dx = targetX - workerA.root.position.x;
+            workerA.root.position.x = targetX;
+            if (Math.abs(dx) > 0.001) dampCharacterYaw(workerA, Math.atan2(dx, -0.15), dt, 12);
+            updateCharacterRig(workerA, 'carry_brick', timeSec, dt);
+          } else {
+            dampCharacterYaw(workerA, Math.atan2(-1.0 - workerA.root.position.x, -0.35 - 0.35), dt, 12);
+            updateCharacterRig(workerA, 'lay_bricks', timeSec, dt);
+          }
+        }
+
+        const cycB = (progress * 4.5) % 1;
+        if (cycB < 0.4) {
+          const targetX = THREE.MathUtils.lerp(2.35, 1.25, cycB / 0.4);
+          const dx = targetX - workerB.root.position.x;
+          workerB.root.position.x = targetX;
+          if (Math.abs(dx) > 0.001) dampCharacterYaw(workerB, Math.atan2(dx, -0.15), dt, 12);
+          updateCharacterRig(workerB, 'carry_brick', timeSec, dt);
+        } else {
+          dampCharacterYaw(workerB, Math.atan2(1.0 - workerB.root.position.x, -0.35 - 0.35), dt, 12);
+          updateCharacterRig(workerB, 'lay_bricks', timeSec, dt);
+        }
+      }
 
       labelDay.update(`Day ${curDay.toFixed(1)}`, isLeaves && aLeft ? 'A LEFT · B SOLO' : 'ELAPSED', isLeaves && aLeft ? '#3B82F6' : '#F59E0B');
       labelA.update(`${Number(rA.toFixed(1))} u/day`, aLeft ? 'WORKER A (LEFT)' : 'WORKER A', aLeft ? '#64748B' : '#F59E0B');
@@ -181,6 +252,8 @@ export function createWorkConstructionEngine(
       labelProgress.update(`${Math.min(total, placedCount)} / ${total}`, `REMAINING: ${Math.max(0, total - placedCount)}`, '#10B981');
     },
     dispose() {
+      workerA.dispose();
+      workerB.dispose();
       labelDay.dispose();
       labelA.dispose();
       labelB.dispose();

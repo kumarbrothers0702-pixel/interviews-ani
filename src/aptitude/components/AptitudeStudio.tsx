@@ -2,9 +2,13 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeftRight,
   BookOpen,
+  Check,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
+  Code2,
+  Copy,
+  FolderOpen,
   Lightbulb,
   Maximize2,
   Minimize2,
@@ -25,7 +29,10 @@ import {
 } from 'lucide-react';
 import { InterviewAudioController } from '../../interview/audio';
 import { QUESTIONS, TOPICS, TOPIC_MAP, getQuestionsByTopic, getThemeForTopic } from '../curriculum';
+import { LAB_0_ITEMS, Lab0Item } from '../lab0Catalog';
+import { CharacterAssetStudio } from '../../characters/components/CharacterAssetStudio';
 import { AptitudeStageController } from '../stage';
+import { Lab0InterviewPreview } from './Lab0InterviewPreview';
 import {
   AptitudeQuestion,
   PlaybackSpeed,
@@ -74,6 +81,11 @@ export function AptitudeStudio({
   const [solutionOpen, setSolutionOpen] = useState(showSolution);
   const [paramsOpen, setParamsOpen] = useState(false);
 
+  // lab 0 animation archive section (shown directly under the 30 questions in the sidebar)
+  const [lab0Expanded, setLab0Expanded] = useState(true);
+  const [selectedLab0Id, setSelectedLab0Id] = useState<string | null>(null);
+  const [lab0Copied, setLab0Copied] = useState(false);
+
   const [isPlaying, setIsPlaying] = useState(false);
   const [progress, setProgress] = useState(0);
   const [speed, setSpeed] = useState<PlaybackSpeed>(1);
@@ -88,6 +100,14 @@ export function AptitudeStudio({
   const audioRef = useRef<InterviewAudioController | null>(null);
   const lastNarratedKeyRef = useRef<string>('');
   const lastStepReportedRef = useRef<string>('');
+
+  const selectedLab0: Lab0Item | null = useMemo(
+    () => (selectedLab0Id ? LAB_0_ITEMS.find((it) => it.id === selectedLab0Id) ?? null : null),
+    [selectedLab0Id],
+  );
+  const activeLab0IsInterview = selectedLab0?.preview.kind === 'interview';
+  const activeLab0IsCharacters = selectedLab0?.preview.kind === 'characters';
+  const activeLab0IsCustomStage = activeLab0IsInterview || activeLab0IsCharacters;
 
   const questionIndex = useMemo(
     () => Math.max(0, QUESTIONS.findIndex((q) => q.id === selectedQuestionId)),
@@ -140,18 +160,20 @@ export function AptitudeStudio({
     audioRef.current?.setVoiceMuted(voiceMuted);
   }, [voiceMuted]);
 
-  // Mount Three.js stage host once
+  // Mount Three.js stage host when showing an aptitude 3D scene (unmount cleanly for custom lab 0 previews)
   useEffect(() => {
-    if (!showAnimation || !stageContainerRef.current) return;
+    if (!showAnimation || activeLab0IsCustomStage || !stageContainerRef.current) return;
     const controller = new AptitudeStageController(stageContainerRef.current, quality);
     stageRef.current = controller;
+    controller.loadQuestion(question, solved, theme);
+    controller.updateState(progress, solved);
     return () => {
       controller.dispose();
       stageRef.current = null;
     };
-    // Intentionally mount once per showAnimation state; quality updates via setQuality
+    // Intentionally mount once per activeLab0IsCustomStage / showAnimation state
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [showAnimation]);
+  }, [showAnimation, activeLab0IsCustomStage]);
 
   useEffect(() => {
     stageRef.current?.setQuality(quality);
@@ -231,11 +253,37 @@ export function AptitudeStudio({
     audioRef.current?.cancelSpeech();
     setIsSpeaking(false);
     lastNarratedKeyRef.current = '';
+    setSelectedLab0Id(null);
     setSelectedQuestionId(q.id);
     setExpandedTopics((prev) => ({ ...prev, [q.topicId]: true }));
     setProgress(0);
     setIsPlaying(false);
   }, []);
+
+  const selectLab0Item = useCallback((item: Lab0Item) => {
+    audioRef.current?.cancelSpeech();
+    setIsSpeaking(false);
+    lastNarratedKeyRef.current = '';
+    setLab0Copied(false);
+    setSelectedLab0Id(item.id);
+    setLab0Expanded(true);
+    setSolutionOpen(true);
+    if (item.preview.kind === 'question') {
+      setSelectedQuestionId(item.preview.questionId);
+      setProgress(0.35);
+      setIsPlaying(true);
+    } else {
+      setIsPlaying(false);
+    }
+  }, []);
+
+  const handleCopyLab0Code = useCallback(() => {
+    if (!selectedLab0) return;
+    navigator.clipboard?.writeText(selectedLab0.code).then(() => {
+      setLab0Copied(true);
+      window.setTimeout(() => setLab0Copied(false), 1800);
+    }).catch(() => {});
+  }, [selectedLab0]);
 
   const handlePrevQuestion = useCallback(() => {
     const prevIdx = (questionIndex - 1 + QUESTIONS.length) % QUESTIONS.length;
@@ -444,7 +492,7 @@ export function AptitudeStudio({
                   {isExpanded && (
                     <div className="space-y-0.5 px-1.5 pb-1.5">
                       {items.map((item) => {
-                        const isActive = item.id === question.id;
+                        const isActive = !selectedLab0 && item.id === question.id;
                         return (
                           <button
                             key={item.id}
@@ -478,6 +526,69 @@ export function AptitudeStudio({
                 </div>
               );
             })}
+
+            {/* lab 0 — All Animations & Copied Source Folder */}
+            <div className="pt-2 mt-2 border-t border-slate-700/80">
+              <div
+                className={`rounded-lg border transition-colors ${
+                  selectedLab0
+                    ? 'border-amber-400/70 bg-[#1B1A26]'
+                    : 'border-amber-400/35 bg-[#121927]'
+                }`}
+              >
+                <button
+                  type="button"
+                  onClick={() => setLab0Expanded((v) => !v)}
+                  className="flex w-full items-center gap-2 px-2.5 py-2 text-left"
+                >
+                  <FolderOpen className="h-3.5 w-3.5 shrink-0 text-amber-300" />
+                  <span className="flex-1 truncate text-xs font-bold tracking-wide text-amber-200">
+                    lab 0
+                  </span>
+                  <span className="rounded bg-amber-500/20 border border-amber-400/40 px-1.5 py-0.5 font-mono text-[10px] text-amber-200">
+                    {LAB_0_ITEMS.length}
+                  </span>
+                  <ChevronDown
+                    className={`h-3.5 w-3.5 text-amber-300/80 transition-transform ${
+                      lab0Expanded ? 'rotate-0' : '-rotate-90'
+                    }`}
+                  />
+                </button>
+
+                {lab0Expanded && (
+                  <div className="space-y-0.5 px-1.5 pb-1.5">
+                    {LAB_0_ITEMS.map((item) => {
+                      const isActive = selectedLab0?.id === item.id;
+                      return (
+                        <button
+                          key={item.id}
+                          type="button"
+                          onClick={() => selectLab0Item(item)}
+                          className={`flex w-full items-start gap-2 rounded-md px-2 py-1.5 text-left transition-colors ${
+                            isActive
+                              ? 'bg-amber-500/20 text-white border border-amber-400/60'
+                              : 'text-slate-300 hover:bg-slate-800/70 hover:text-white border border-transparent'
+                          }`}
+                        >
+                          <span
+                            className="mt-1.5 h-2 w-2 shrink-0 rounded-full"
+                            style={{ backgroundColor: item.accentHex }}
+                          />
+                          <span className="min-w-0 flex-1">
+                            <span className="block truncate text-[12px] font-medium leading-tight">
+                              {item.title}
+                            </span>
+                            <span className="block text-[10px] text-slate-400 mt-0.5">
+                              {item.group}
+                            </span>
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            </div>
           </nav>
 
           {/* Switch to Interview Studio Footer */}
@@ -514,37 +625,56 @@ export function AptitudeStudio({
               )}
 
               <div className="min-w-0 flex-1">
-                <div className="flex flex-wrap items-center gap-2 mb-1">
-                  <span
-                    className="inline-flex items-center gap-1.5 rounded-md border px-2 py-0.5 text-[11px] font-semibold"
-                    style={{
-                      borderColor: `${topic.accentHex}70`,
-                      backgroundColor: `${topic.accentHex}20`,
-                      color: '#F8FAFC',
-                    }}
-                  >
-                    <span
-                      className="h-2 w-2 rounded-full"
-                      style={{ backgroundColor: topic.accentHex }}
-                    />
-                    {topic.name}
-                  </span>
-                  <span className="font-mono text-xs text-slate-300 font-semibold">
-                    Q{String(question.number).padStart(2, '0')} · {question.title}
-                  </span>
-                  <span className="rounded border border-slate-700 bg-slate-800/80 px-1.5 py-0.5 text-[10px] font-medium text-slate-300">
-                    {question.difficulty}
-                  </span>
-                  {isExperimental && (
-                    <span className="inline-flex items-center gap-1 rounded border border-amber-400/60 bg-amber-500/20 px-1.5 py-0.5 text-[10px] font-semibold text-amber-200">
-                      <Sparkles className="h-3 w-3" />
-                      Experimental Values
-                    </span>
-                  )}
-                </div>
-                <p className="text-[13px] leading-snug text-slate-100 font-medium select-text">
-                  {solved.statement}
-                </p>
+                {selectedLab0 ? (
+                  <>
+                    <div className="flex flex-wrap items-center gap-2 mb-1">
+                      <span className="inline-flex items-center gap-1.5 rounded-md border border-amber-400/60 bg-amber-500/20 px-2 py-0.5 text-[11px] font-semibold text-amber-100">
+                        <FolderOpen className="h-3 w-3 text-amber-300" />
+                        lab 0 · {selectedLab0.group}
+                      </span>
+                      <span className="font-mono text-xs text-white font-semibold">
+                        {selectedLab0.title}
+                      </span>
+                    </div>
+                    <p className="text-[13px] leading-snug text-slate-200 font-medium select-text">
+                      {selectedLab0.description}
+                    </p>
+                  </>
+                ) : (
+                  <>
+                    <div className="flex flex-wrap items-center gap-2 mb-1">
+                      <span
+                        className="inline-flex items-center gap-1.5 rounded-md border px-2 py-0.5 text-[11px] font-semibold"
+                        style={{
+                          borderColor: `${topic.accentHex}70`,
+                          backgroundColor: `${topic.accentHex}20`,
+                          color: '#F8FAFC',
+                        }}
+                      >
+                        <span
+                          className="h-2 w-2 rounded-full"
+                          style={{ backgroundColor: topic.accentHex }}
+                        />
+                        {topic.name}
+                      </span>
+                      <span className="font-mono text-xs text-slate-300 font-semibold">
+                        Q{String(question.number).padStart(2, '0')} · {question.title}
+                      </span>
+                      <span className="rounded border border-slate-700 bg-slate-800/80 px-1.5 py-0.5 text-[10px] font-medium text-slate-300">
+                        {question.difficulty}
+                      </span>
+                      {isExperimental && (
+                        <span className="inline-flex items-center gap-1 rounded border border-amber-400/60 bg-amber-500/20 px-1.5 py-0.5 text-[10px] font-semibold text-amber-200">
+                          <Sparkles className="h-3 w-3" />
+                          Experimental Values
+                        </span>
+                      )}
+                    </div>
+                    <p className="text-[13px] leading-snug text-slate-100 font-medium select-text">
+                      {solved.statement}
+                    </p>
+                  </>
+                )}
               </div>
             </div>
 
@@ -562,24 +692,26 @@ export function AptitudeStudio({
                 </button>
               )}
 
-              <button
-                type="button"
-                onClick={() => setParamsOpen((v) => !v)}
-                className={`flex h-8 items-center gap-1.5 rounded-md border px-2.5 text-xs font-semibold transition-colors ${
-                  paramsOpen || isExperimental
-                    ? 'border-amber-400/70 bg-amber-500/20 text-amber-100'
-                    : 'border-slate-700/80 bg-slate-800/80 text-slate-200 hover:border-slate-500 hover:text-white'
-                }`}
-              >
-                <SlidersHorizontal className="h-3.5 w-3.5" />
-                <span className="hidden sm:inline">What-If</span>
-              </button>
+              {!selectedLab0 && (
+                <button
+                  type="button"
+                  onClick={() => setParamsOpen((v) => !v)}
+                  className={`flex h-8 items-center gap-1.5 rounded-md border px-2.5 text-xs font-semibold transition-colors ${
+                    paramsOpen || isExperimental
+                      ? 'border-amber-400/70 bg-amber-500/20 text-amber-100'
+                      : 'border-slate-700/80 bg-slate-800/80 text-slate-200 hover:border-slate-500 hover:text-white'
+                  }`}
+                >
+                  <SlidersHorizontal className="h-3.5 w-3.5" />
+                  <span className="hidden sm:inline">What-If</span>
+                </button>
+              )}
 
               {showSolution && (
                 <button
                   type="button"
                   onClick={() => setSolutionOpen((v) => !v)}
-                  title={solutionOpen ? 'Hide solution panel' : 'Show solution panel'}
+                  title={solutionOpen ? `Hide ${selectedLab0 ? 'code' : 'solution'} panel` : `Show ${selectedLab0 ? 'code' : 'solution'} panel`}
                   className="flex h-8 items-center gap-1.5 rounded-md border border-slate-700/80 bg-slate-800/80 px-2.5 text-xs font-semibold text-slate-200 hover:border-cyan-400/60 hover:text-white transition-colors"
                 >
                   {solutionOpen ? (
@@ -587,7 +719,7 @@ export function AptitudeStudio({
                   ) : (
                     <PanelRightOpen className="h-3.5 w-3.5" />
                   )}
-                  <span className="hidden md:inline">Solution</span>
+                  <span className="hidden md:inline">{selectedLab0 ? 'Code' : 'Solution'}</span>
                 </button>
               )}
 
@@ -607,7 +739,7 @@ export function AptitudeStudio({
           </div>
 
           {/* Collapsible What-If Parameter Drawer */}
-          {paramsOpen && (
+          {!selectedLab0 && paramsOpen && (
             <div className="mt-2.5 rounded-lg border border-amber-400/40 bg-[#0B1220] px-3.5 py-2.5">
               <div className="flex items-center justify-between gap-2 mb-2">
                 <div className="flex items-center gap-2 text-xs font-semibold text-amber-200">
@@ -684,16 +816,20 @@ export function AptitudeStudio({
 
         {/* Center 3D Diorama Viewport */}
         <div className="relative min-h-0 flex-1 overflow-hidden bg-[#DCE4EE]">
-          {showAnimation ? (
-            <div ref={stageContainerRef} className="h-full w-full" />
-          ) : (
+          {!showAnimation ? (
             <div className="flex h-full w-full items-center justify-center bg-slate-900 text-slate-400 text-sm">
               3D Visualization paused for Practice Mode.
             </div>
+          ) : activeLab0IsCharacters ? (
+            <CharacterAssetStudio />
+          ) : activeLab0IsInterview ? (
+            <Lab0InterviewPreview />
+          ) : (
+            <div ref={stageContainerRef} className="h-full w-full" />
           )}
 
           {/* Top-right subtle camera reset button */}
-          {showAnimation && (
+          {showAnimation && !activeLab0IsCustomStage && (
             <button
               type="button"
               onClick={() => stageRef.current?.resetCamera()}
@@ -706,18 +842,18 @@ export function AptitudeStudio({
           )}
 
           {/* Bottom-left live synchronized step banner (no backdrop-filter over WebGL) */}
-          {activeStep && (
+          {!activeLab0IsCustomStage && activeStep && (
             <div className="pointer-events-none absolute left-3 bottom-3 max-w-md rounded-lg border border-slate-700/80 bg-[#0F172A]/90 px-3 py-2 shadow-lg">
               <div className="flex items-center gap-2 mb-0.5">
                 <span
                   className="inline-block h-2 w-2 rounded-full"
-                  style={{ backgroundColor: topic.accentHex }}
+                  style={{ backgroundColor: selectedLab0 ? selectedLab0.accentHex : topic.accentHex }}
                 />
                 <span className="font-mono text-[10px] font-semibold uppercase tracking-wider text-cyan-300">
-                  Step {activeStepIndex + 1} / {solved.steps.length}
+                  {selectedLab0 ? `lab 0 · ${selectedLab0.group}` : `Step ${activeStepIndex + 1} / ${solved.steps.length}`}
                 </span>
                 <span className="truncate text-xs font-semibold text-white">
-                  {activeStep.title}
+                  {selectedLab0 ? selectedLab0.title : activeStep.title}
                 </span>
               </div>
               <div className="font-mono text-xs text-amber-200 truncate">
@@ -727,12 +863,15 @@ export function AptitudeStudio({
           )}
 
           {/* Subtle drag-orbit hint */}
-          <div className="pointer-events-none absolute right-3 bottom-3 hidden sm:block rounded-md border border-slate-700/60 bg-[#0F172A]/75 px-2 py-1 text-[10px] text-slate-200">
-            Drag to orbit · Scroll to zoom
-          </div>
+          {!activeLab0IsCustomStage && (
+            <div className="pointer-events-none absolute right-3 bottom-3 hidden sm:block rounded-md border border-slate-700/60 bg-[#0F172A]/75 px-2 py-1 text-[10px] text-slate-200">
+              Drag to orbit · Scroll to zoom
+            </div>
+          )}
         </div>
 
         {/* Bottom Reusable Playback Control Bar */}
+        {!activeLab0IsCustomStage && (
         <footer className="border-t border-slate-700/80 bg-[#0E1626] px-3 py-2 z-10">
           <div className="flex flex-wrap items-center gap-2.5">
             {/* Transport Controls */}
@@ -882,27 +1021,65 @@ export function AptitudeStudio({
             </select>
           </div>
         </footer>
+        )}
       </div>
 
-      {/* ─── Right Solution Panel (Synchronized Math Derivation) ──────────────── */}
+      {/* ─── Right Panel: lab 0 Code Viewer OR Synchronized Solution ───────────── */}
       {showSolution && solutionOpen && (
         <aside className="flex w-80 xl:w-96 shrink-0 flex-col border-l border-slate-700/70 bg-[#0E1626] z-20">
-          <div className="flex items-center justify-between border-b border-slate-700/70 px-3.5 py-3">
-            <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-slate-200">
-              <BookOpen className="h-4 w-4 text-cyan-300" />
-              Solution &amp; Formula
-            </div>
-            <button
-              type="button"
-              onClick={() => setSolutionOpen(false)}
-              title="Collapse solution panel"
-              className="flex h-7 w-7 items-center justify-center rounded-md border border-slate-700/80 bg-slate-800/70 text-slate-300 hover:border-slate-500 hover:text-white transition-colors"
-            >
-              <PanelRightClose className="h-4 w-4" />
-            </button>
-          </div>
+          {selectedLab0 ? (
+            <>
+              <div className="flex items-center justify-between border-b border-slate-700/70 px-3.5 py-3">
+                <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-amber-200">
+                  <Code2 className="h-4 w-4 text-amber-300" />
+                  lab 0 Source Code
+                </div>
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={handleCopyLab0Code}
+                    className="flex h-7 items-center gap-1 rounded-md border border-amber-400/50 bg-amber-500/15 px-2 text-[11px] font-semibold text-amber-100 hover:bg-amber-500/25 transition-colors"
+                  >
+                    {lab0Copied ? <Check className="h-3 w-3" /> : <Copy className="h-3 w-3" />}
+                    {lab0Copied ? 'Copied' : 'Copy'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setSolutionOpen(false)}
+                    title="Collapse code panel"
+                    className="flex h-7 w-7 items-center justify-center rounded-md border border-slate-700/80 bg-slate-800/70 text-slate-300 hover:border-slate-500 hover:text-white transition-colors"
+                  >
+                    <PanelRightClose className="h-4 w-4" />
+                  </button>
+                </div>
+              </div>
+              <div className="border-b border-slate-800 bg-[#0B1220] px-3 py-2 font-mono text-[10px] text-cyan-300 break-all select-text">
+                {selectedLab0.filePath}
+              </div>
+              <div className="flex-1 overflow-auto bg-[#090F1A] p-3 select-text">
+                <pre className="font-mono text-[10.5px] leading-relaxed text-slate-200 whitespace-pre">
+                  {selectedLab0.code}
+                </pre>
+              </div>
+            </>
+          ) : (
+            <>
+              <div className="flex items-center justify-between border-b border-slate-700/70 px-3.5 py-3">
+                <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-slate-200">
+                  <BookOpen className="h-4 w-4 text-cyan-300" />
+                  Solution &amp; Formula
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setSolutionOpen(false)}
+                  title="Collapse solution panel"
+                  className="flex h-7 w-7 items-center justify-center rounded-md border border-slate-700/80 bg-slate-800/70 text-slate-300 hover:border-slate-500 hover:text-white transition-colors"
+                >
+                  <PanelRightClose className="h-4 w-4" />
+                </button>
+              </div>
 
-          <div className="flex-1 overflow-y-auto px-3.5 py-3 space-y-3.5 select-text">
+              <div className="flex-1 overflow-y-auto px-3.5 py-3 space-y-3.5 select-text">
             {/* Given Information */}
             <section>
               <h3 className="mb-1.5 text-[10px] font-semibold uppercase tracking-wider text-slate-400">
@@ -1028,7 +1205,9 @@ export function AptitudeStudio({
                 </p>
               </section>
             )}
-          </div>
+              </div>
+            </>
+          )}
         </aside>
       )}
     </div>
