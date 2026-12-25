@@ -26,6 +26,7 @@ import {
   Volume2,
   VolumeX,
   Compass,
+  Sigma,
 } from 'lucide-react';
 import { InterviewAudioController } from '../../interview/audio';
 import { QUESTIONS, TOPICS, TOPIC_MAP, getQuestionsByTopic, getThemeForTopic } from '../curriculum';
@@ -53,6 +54,8 @@ export interface AptitudeStudioProps {
   onStepChange?: (questionId: string, stepIndex: number) => void;
   /** Optional handler to switch back to Patternify Interview Studio. */
   onSwitchToInterview?: () => void;
+  /** Optional handler to switch to Mathematical Studio. */
+  onSwitchToMathematical?: () => void;
 }
 
 const SPEED_OPTIONS: PlaybackSpeed[] = [0.5, 1, 1.5, 2];
@@ -64,6 +67,7 @@ export function AptitudeStudio({
   initialQuestionId,
   onStepChange,
   onSwitchToInterview,
+  onSwitchToMathematical,
 }: AptitudeStudioProps) {
   const initialQuestion =
     (initialQuestionId ? QUESTIONS.find((q) => q.id === initialQuestionId) : undefined) ?? QUESTIONS[0];
@@ -591,17 +595,29 @@ export function AptitudeStudio({
             </div>
           </nav>
 
-          {/* Switch to Interview Studio Footer */}
-          {onSwitchToInterview && (
-            <div className="border-t border-slate-700/70 p-2.5 bg-[#0B1220]/90">
-              <button
-                type="button"
-                onClick={onSwitchToInterview}
-                className="flex w-full items-center justify-center gap-2 rounded-lg border border-amber-400/50 bg-amber-500/12 px-3 py-2 text-xs font-semibold text-amber-200 hover:bg-amber-500/22 hover:text-white transition-colors"
-              >
-                <ArrowLeftRight className="h-3.5 w-3.5" />
-                Open Interview Studio
-              </button>
+          {/* Switch Studios Footer */}
+          {(onSwitchToInterview || onSwitchToMathematical) && (
+            <div className="space-y-1.5 border-t border-slate-700/70 p-2.5 bg-[#0B1220]/90">
+              {onSwitchToInterview && (
+                <button
+                  type="button"
+                  onClick={onSwitchToInterview}
+                  className="flex w-full items-center justify-center gap-2 rounded-lg border border-amber-400/50 bg-amber-500/12 px-3 py-2 text-xs font-semibold text-amber-200 hover:bg-amber-500/22 hover:text-white transition-colors"
+                >
+                  <ArrowLeftRight className="h-3.5 w-3.5" />
+                  Open Interview Studio
+                </button>
+              )}
+              {onSwitchToMathematical && (
+                <button
+                  type="button"
+                  onClick={onSwitchToMathematical}
+                  className="flex w-full items-center justify-center gap-2 rounded-lg border border-pink-400/50 bg-pink-500/12 px-3 py-2 text-xs font-semibold text-pink-200 hover:bg-pink-500/22 hover:text-white transition-colors"
+                >
+                  <Sigma className="h-3.5 w-3.5" />
+                  Open Mathematical Studio
+                </button>
+              )}
             </div>
           )}
         </aside>
@@ -689,6 +705,17 @@ export function AptitudeStudio({
                 >
                   <ArrowLeftRight className="h-3.5 w-3.5" />
                   <span className="hidden md:inline">Interview</span>
+                </button>
+              )}
+              {!sidebarOpen && onSwitchToMathematical && (
+                <button
+                  type="button"
+                  onClick={onSwitchToMathematical}
+                  title="Switch to Mathematical Studio"
+                  className="flex h-8 items-center gap-1.5 rounded-md border border-pink-400/50 bg-pink-500/15 px-2.5 text-xs font-semibold text-pink-200 hover:bg-pink-500/25 transition-colors"
+                >
+                  <Sigma className="h-3.5 w-3.5" />
+                  <span className="hidden md:inline">Math</span>
                 </button>
               )}
 
